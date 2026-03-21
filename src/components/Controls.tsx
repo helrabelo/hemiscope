@@ -73,7 +73,7 @@ export default function Controls({
               : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
           }`}
         >
-          {autoRotate ? '⏸ Auto-Rotate' : '▶ Auto-Rotate'}
+          {autoRotate ? 'Pause' : 'Auto-Rotate'}
         </button>
       </motion.div>
     </div>

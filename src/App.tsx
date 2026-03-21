@@ -10,6 +10,7 @@ export default function App() {
   const [selectedCamera, setSelectedCamera] = useState<Camera | null>(null)
   const [autoRotate, setAutoRotate] = useState(true)
   const [cameraFilter, setCameraFilter] = useState<string | null>(null)
+  const [shouldReset, setShouldReset] = useState(false)
 
   const filteredCameras = cameraFilter
     ? cameras.filter((c) => c.type === cameraFilter)
@@ -18,7 +19,7 @@ export default function App() {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950">
       <Canvas
-        camera={{ position: [0, 0, 3], fov: 45 }}
+        camera={{ position: [0, 0, 5.5], fov: 45 }}
         className="w-full h-full"
       >
         <Globe
@@ -26,13 +27,18 @@ export default function App() {
           selectedCamera={selectedCamera}
           onSelectCamera={setSelectedCamera}
           autoRotate={autoRotate}
+          shouldReset={shouldReset}
         />
       </Canvas>
 
       <InfoPanel camera={selectedCamera} />
 
       <Controls
-        onResetView={() => setSelectedCamera(null)}
+        onResetView={() => {
+          setSelectedCamera(null)
+          setShouldReset(true)
+          setTimeout(() => setShouldReset(false), 0)
+        }}
         autoRotate={autoRotate}
         onAutoRotateToggle={setAutoRotate}
         selectedFilter={cameraFilter}

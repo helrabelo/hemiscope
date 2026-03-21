@@ -9,6 +9,7 @@ interface GlobeProps {
   selectedCamera: Camera | null
   onSelectCamera: (camera: Camera) => void
   autoRotate: boolean
+  shouldReset?: boolean
 }
 
 export default function Globe({
@@ -16,6 +17,7 @@ export default function Globe({
   selectedCamera,
   onSelectCamera,
   autoRotate,
+  shouldReset,
 }: GlobeProps) {
   const globeRef = useRef(null)
   const raycasterRef = useRef(new Raycaster())
@@ -28,6 +30,15 @@ export default function Globe({
   const { camera, size } = useThree()
 
   useEffect(() => {
+    if (shouldReset && globeRef.current) {
+      globeRef.current.rotation.x = 0
+      globeRef.current.rotation.y = 0
+      globeRef.current.rotation.z = 0
+      camera.position.z = 5.5
+    }
+  }, [shouldReset, camera])
+
+  useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
       mouseRef.current.x = (event.clientX / size.width) * 2 - 1
       mouseRef.current.y = -(event.clientY / size.height) * 2 + 1
@@ -35,16 +46,19 @@ export default function Globe({
       if (isDraggingRef.current && globeRef.current) {
         const deltaX = event.clientX - previousMousePositionRef.current.x
         const deltaY = event.clientY - previousMousePositionRef.current.y
+        const dragDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
 
-        globeRef.current.rotation.y += deltaX * 0.005
-        globeRef.current.rotation.x += deltaY * 0.005
+        if (dragDistance > 3) {
+          globeRef.current.rotation.y += deltaX * 0.005
+          globeRef.current.rotation.x += deltaY * 0.005
 
-        globeRef.current.rotation.x = Math.max(
-          -Math.PI / 2,
-          Math.min(Math.PI / 2, globeRef.current.rotation.x)
-        )
+          globeRef.current.rotation.x = Math.max(
+            -Math.PI / 2,
+            Math.min(Math.PI / 2, globeRef.current.rotation.x)
+          )
 
-        lastInteractionRef.current = Date.now()
+          lastInteractionRef.current = Date.now()
+        }
       }
 
       previousMousePositionRef.current = { x: event.clientX, y: event.clientY }

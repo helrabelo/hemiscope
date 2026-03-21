@@ -175,9 +175,9 @@ export const cameraTypeColors: Record<CameraType, string> = {
 }
 
 export const cameraTypeLabels: Record<CameraType, string> = {
-  wildlife: '📸 Wildlife',
-  fire: '🔥 Fire Pod',
-  ptz: '🎮 PTZ',
-  safety: '🛡️ Safety',
-  drone: '🚁 Drone',
+  wildlife: 'Wildlife',
+  fire: 'Fire Pod',
+  ptz: 'PTZ',
+  safety: 'Safety',
+  drone: 'Drone',
 }
