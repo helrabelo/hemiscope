@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Vector3 } from 'three'
+import { Mesh, Vector3 } from 'three'
 import { getMarkerPosition } from '../lib/utils'
 import { Camera, cameraTypeColors } from '../lib/cameras'
 
@@ -11,23 +11,25 @@ interface CameraMarkerProps {
 
 export default function CameraMarker({ camera, isSelected }: CameraMarkerProps) {
   const markerRef = useRef(null)
-  const coreRef = useRef(null)
-  const glowRef = useRef(null)
+  const coreRef = useRef<Mesh>(null!)
+  const glowRef = useRef<Mesh>(null!)
   const [hovered, setHovered] = useState(false)
+  const targetScale = useRef(new Vector3(1, 1, 1))
 
   const position = getMarkerPosition(camera.lat, camera.lng, 1.5)
 
   useFrame(() => {
     if (coreRef.current) {
-      const scale = isSelected ? 1.5 : hovered ? 1.2 : 1
-      coreRef.current.scale.lerp(new Vector3(scale, scale, scale), 0.1)
+      const s = isSelected ? 1.5 : hovered ? 1.2 : 1
+      targetScale.current.set(s, s, s)
+      coreRef.current.scale.lerp(targetScale.current, 0.1)
     }
 
     if (glowRef.current) {
       glowRef.current.rotation.z += 0.02
 
       const opacity = isSelected ? 0.6 : hovered ? 0.4 : 0.2
-      if (glowRef.current.material) {
+      if (glowRef.current.material && 'opacity' in glowRef.current.material) {
         glowRef.current.material.opacity = opacity
       }
     }

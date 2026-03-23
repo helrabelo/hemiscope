@@ -1,6 +1,6 @@
 import { useRef, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Raycaster, Vector2 } from 'three'
+import { Group, Raycaster, Vector2 } from 'three'
 import CameraMarker from './CameraMarker'
 import { Camera } from '../lib/cameras'
 
@@ -9,125 +9,162 @@ interface GlobeProps {
   selectedCamera: Camera | null
   onSelectCamera: (camera: Camera) => void
   autoRotate: boolean
-  shouldReset?: boolean
+  resetKey: number
 }
+
+const CLICK_THRESHOLD = 5
+const ZOOM_MIN = 1.5
+const ZOOM_MAX = 8
+const DRAG_SENSITIVITY = 0.005
+const ZOOM_SPEED = 0.1
+const PINCH_SENSITIVITY = 0.01
+const AUTO_ROTATE_DELAY = 2000
+const AUTO_ROTATE_SPEED = 0.0002
 
 export default function Globe({
   cameras,
   selectedCamera,
   onSelectCamera,
   autoRotate,
-  shouldReset,
+  resetKey,
 }: GlobeProps) {
-  const globeRef = useRef(null)
+  const globeRef = useRef<Group>(null!)
   const raycasterRef = useRef(new Raycaster())
-  const mouseRef = useRef(new Vector2())
+  const pointerRef = useRef(new Vector2())
   const isDraggingRef = useRef(false)
-  const previousMousePositionRef = useRef({ x: 0, y: 0 })
-  const lastInteractionRef = useRef(Date.now())
-  const markerGroupRef = useRef(null)
+  const pointerDownPosRef = useRef({ x: 0, y: 0 })
+  const previousPointerPosRef = useRef({ x: 0, y: 0 })
+  const lastInteractionRef = useRef(0)
+  const markerGroupRef = useRef<Group>(null!)
+  const pinchDistRef = useRef(0)
 
-  const { camera, size } = useThree()
+  const { camera, size, gl } = useThree()
 
   useEffect(() => {
-    if (shouldReset && globeRef.current) {
+    if (resetKey > 0) {
       globeRef.current.rotation.x = 0
       globeRef.current.rotation.y = 0
       globeRef.current.rotation.z = 0
       camera.position.z = 5.5
     }
-  }, [shouldReset, camera])
+  }, [resetKey, camera])
 
   useEffect(() => {
-    const handleMouseMove = (event: MouseEvent) => {
-      mouseRef.current.x = (event.clientX / size.width) * 2 - 1
-      mouseRef.current.y = -(event.clientY / size.height) * 2 + 1
+    const canvas = gl.domElement
+    canvas.style.touchAction = 'none'
 
-      if (isDraggingRef.current && globeRef.current) {
-        const deltaX = event.clientX - previousMousePositionRef.current.x
-        const deltaY = event.clientY - previousMousePositionRef.current.y
-        const dragDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
+    const handlePointerMove = (event: PointerEvent) => {
+      pointerRef.current.x = (event.clientX / size.width) * 2 - 1
+      pointerRef.current.y = -(event.clientY / size.height) * 2 + 1
 
-        if (dragDistance > 3) {
-          globeRef.current.rotation.y += deltaX * 0.005
-          globeRef.current.rotation.x += deltaY * 0.005
+      if (isDraggingRef.current) {
+        const deltaX = event.clientX - previousPointerPosRef.current.x
+        const deltaY = event.clientY - previousPointerPosRef.current.y
 
-          globeRef.current.rotation.x = Math.max(
-            -Math.PI / 2,
-            Math.min(Math.PI / 2, globeRef.current.rotation.x)
-          )
+        globeRef.current.rotation.y += deltaX * DRAG_SENSITIVITY
+        globeRef.current.rotation.x += deltaY * DRAG_SENSITIVITY
+        globeRef.current.rotation.x = Math.max(
+          -Math.PI / 2,
+          Math.min(Math.PI / 2, globeRef.current.rotation.x)
+        )
 
-          lastInteractionRef.current = Date.now()
-        }
+        lastInteractionRef.current = Date.now()
       }
 
-      previousMousePositionRef.current = { x: event.clientX, y: event.clientY }
+      previousPointerPosRef.current = { x: event.clientX, y: event.clientY }
     }
 
-    const handleMouseDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       isDraggingRef.current = true
-      previousMousePositionRef.current = { x: event.clientX, y: event.clientY }
+      pointerDownPosRef.current = { x: event.clientX, y: event.clientY }
+      previousPointerPosRef.current = { x: event.clientX, y: event.clientY }
+    }
 
-      if (markerGroupRef.current) {
-        raycasterRef.current.setFromCamera(mouseRef.current, camera)
+    const handlePointerUp = (event: PointerEvent) => {
+      const dx = event.clientX - pointerDownPosRef.current.x
+      const dy = event.clientY - pointerDownPosRef.current.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+
+      if (distance < CLICK_THRESHOLD && markerGroupRef.current) {
+        pointerRef.current.x = (event.clientX / size.width) * 2 - 1
+        pointerRef.current.y = -(event.clientY / size.height) * 2 + 1
+        raycasterRef.current.setFromCamera(pointerRef.current, camera)
+
         const intersects = raycasterRef.current.intersectObjects(
           markerGroupRef.current.children,
           true
         )
 
         if (intersects.length > 0) {
-          const clickedObject = intersects[0].object
-          let current = clickedObject
-
+          let current = intersects[0].object
           while (current && !current.userData?.cameraId) {
-            current = current.parent
+            current = current.parent!
           }
-
           if (current?.userData?.cameraId) {
-            const cameraId = current.userData.cameraId
-            const selectedCam = cameras.find((c) => c.id === cameraId)
-            if (selectedCam) {
-              onSelectCamera(selectedCam)
-            }
+            const cam = cameras.find((c) => c.id === current.userData.cameraId)
+            if (cam) onSelectCamera(cam)
           }
         }
       }
-    }
 
-    const handleMouseUp = () => {
       isDraggingRef.current = false
     }
 
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      const zoomSpeed = 0.1
       const direction = event.deltaY > 0 ? 1 : -1
-
-      camera.position.z += direction * zoomSpeed
-      camera.position.z = Math.max(1.5, Math.min(8, camera.position.z))
-
+      camera.position.z = Math.max(
+        ZOOM_MIN,
+        Math.min(ZOOM_MAX, camera.position.z + direction * ZOOM_SPEED)
+      )
       lastInteractionRef.current = Date.now()
     }
 
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mousedown', handleMouseDown)
-    window.addEventListener('mouseup', handleMouseUp)
-    window.addEventListener('wheel', handleWheel, { passive: false })
+    const handleTouchMove = (event: TouchEvent) => {
+      if (event.touches.length === 2) {
+        event.preventDefault()
+        const dx = event.touches[0].clientX - event.touches[1].clientX
+        const dy = event.touches[0].clientY - event.touches[1].clientY
+        const dist = Math.sqrt(dx * dx + dy * dy)
+
+        if (pinchDistRef.current > 0) {
+          const delta = pinchDistRef.current - dist
+          camera.position.z = Math.max(
+            ZOOM_MIN,
+            Math.min(ZOOM_MAX, camera.position.z + delta * PINCH_SENSITIVITY)
+          )
+          lastInteractionRef.current = Date.now()
+        }
+        pinchDistRef.current = dist
+      }
+    }
+
+    const handleTouchEnd = () => {
+      pinchDistRef.current = 0
+    }
+
+    canvas.addEventListener('pointermove', handlePointerMove)
+    canvas.addEventListener('pointerdown', handlePointerDown)
+    canvas.addEventListener('pointerup', handlePointerUp)
+    canvas.addEventListener('wheel', handleWheel, { passive: false })
+    canvas.addEventListener('touchmove', handleTouchMove, { passive: false })
+    canvas.addEventListener('touchend', handleTouchEnd)
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mousedown', handleMouseDown)
-      window.removeEventListener('mouseup', handleMouseUp)
-      window.removeEventListener('wheel', handleWheel)
+      canvas.removeEventListener('pointermove', handlePointerMove)
+      canvas.removeEventListener('pointerdown', handlePointerDown)
+      canvas.removeEventListener('pointerup', handlePointerUp)
+      canvas.removeEventListener('wheel', handleWheel)
+      canvas.removeEventListener('touchmove', handleTouchMove)
+      canvas.removeEventListener('touchend', handleTouchEnd)
     }
-  }, [camera, size, cameras, onSelectCamera])
+  }, [camera, size, gl, cameras, onSelectCamera])
 
   useFrame(() => {
-    if (globeRef.current) {
-      const timeSinceLastInteraction = Date.now() - lastInteractionRef.current
-
-      if (autoRotate && timeSinceLastInteraction > 2000) {
-        globeRef.current.rotation.y += 0.0002
+    if (autoRotate) {
+      const timeSince = Date.now() - lastInteractionRef.current
+      if (timeSince > AUTO_ROTATE_DELAY) {
+        globeRef.current.rotation.y += AUTO_ROTATE_SPEED
       }
     }
   })

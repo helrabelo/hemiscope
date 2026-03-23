@@ -10,7 +10,7 @@ export default function App() {
   const [selectedCamera, setSelectedCamera] = useState<Camera | null>(null)
   const [autoRotate, setAutoRotate] = useState(true)
   const [cameraFilter, setCameraFilter] = useState<string | null>(null)
-  const [shouldReset, setShouldReset] = useState(false)
+  const [resetKey, setResetKey] = useState(0)
 
   const filteredCameras = cameraFilter
     ? cameras.filter((c) => c.type === cameraFilter)
@@ -27,7 +27,7 @@ export default function App() {
           selectedCamera={selectedCamera}
           onSelectCamera={setSelectedCamera}
           autoRotate={autoRotate}
-          shouldReset={shouldReset}
+          resetKey={resetKey}
         />
       </Canvas>
 
@@ -36,8 +36,7 @@ export default function App() {
       <Controls
         onResetView={() => {
           setSelectedCamera(null)
-          setShouldReset(true)
-          setTimeout(() => setShouldReset(false), 0)
+          setResetKey((k) => k + 1)
         }}
         autoRotate={autoRotate}
         onAutoRotateToggle={setAutoRotate}
