@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Mesh, Vector3 } from 'three'
 import { getMarkerPosition } from '../lib/utils'
@@ -13,22 +13,26 @@ export default function CameraMarker({ camera, isSelected }: CameraMarkerProps) 
   const markerRef = useRef(null)
   const coreRef = useRef<Mesh>(null!)
   const glowRef = useRef<Mesh>(null!)
-  const [hovered, setHovered] = useState(false)
+  const hoveredRef = useRef(false)
   const targetScale = useRef(new Vector3(1, 1, 1))
 
   const position = getMarkerPosition(camera.lat, camera.lng, 1.5)
 
   useFrame(() => {
     if (coreRef.current) {
-      const s = isSelected ? 1.5 : hovered ? 1.2 : 1
+      const s = isSelected ? 1.5 : hoveredRef.current ? 1.2 : 1
       targetScale.current.set(s, s, s)
       coreRef.current.scale.lerp(targetScale.current, 0.1)
+
+      if ('emissiveIntensity' in coreRef.current.material) {
+        coreRef.current.material.emissiveIntensity = isSelected ? 1 : hoveredRef.current ? 0.7 : 0.5
+      }
     }
 
     if (glowRef.current) {
       glowRef.current.rotation.z += 0.02
 
-      const opacity = isSelected ? 0.6 : hovered ? 0.4 : 0.2
+      const opacity = isSelected ? 0.6 : hoveredRef.current ? 0.4 : 0.2
       if (glowRef.current.material && 'opacity' in glowRef.current.material) {
         glowRef.current.material.opacity = opacity
       }
@@ -43,8 +47,8 @@ export default function CameraMarker({ camera, isSelected }: CameraMarkerProps) 
     <group
       ref={markerRef}
       position={[position.x, position.y, position.z]}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
+      onPointerEnter={() => { hoveredRef.current = true }}
+      onPointerLeave={() => { hoveredRef.current = false }}
       userData={{ cameraId: camera.id }}
     >
       <mesh ref={coreRef}>
@@ -52,7 +56,7 @@ export default function CameraMarker({ camera, isSelected }: CameraMarkerProps) 
         <meshStandardMaterial
           color={displayColor}
           emissive={displayColor}
-          emissiveIntensity={isSelected ? 1 : hovered ? 0.7 : 0.5}
+          emissiveIntensity={0.5}
           metalness={0.4}
           roughness={0.3}
         />

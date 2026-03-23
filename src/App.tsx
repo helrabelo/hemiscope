@@ -1,16 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import Globe from './components/Globe'
+import Globe, { GlobeHandle } from './components/Globe'
 import InfoPanel from './components/InfoPanel'
 import Controls from './components/Controls'
 import { Camera, cameras } from './lib/cameras'
 import './App.css'
 
 export default function App() {
+  const globeRef = useRef<GlobeHandle>(null)
   const [selectedCamera, setSelectedCamera] = useState<Camera | null>(null)
   const [autoRotate, setAutoRotate] = useState(true)
   const [cameraFilter, setCameraFilter] = useState<string | null>(null)
-  const [resetKey, setResetKey] = useState(0)
 
   const filteredCameras = cameraFilter
     ? cameras.filter((c) => c.type === cameraFilter)
@@ -23,11 +23,11 @@ export default function App() {
         className="w-full h-full"
       >
         <Globe
+          ref={globeRef}
           cameras={filteredCameras}
           selectedCamera={selectedCamera}
           onSelectCamera={setSelectedCamera}
           autoRotate={autoRotate}
-          resetKey={resetKey}
         />
       </Canvas>
 
@@ -36,7 +36,7 @@ export default function App() {
       <Controls
         onResetView={() => {
           setSelectedCamera(null)
-          setResetKey((k) => k + 1)
+          globeRef.current?.resetView()
         }}
         autoRotate={autoRotate}
         onAutoRotateToggle={setAutoRotate}

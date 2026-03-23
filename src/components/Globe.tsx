@@ -1,15 +1,18 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useImperativeHandle, forwardRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Group, Raycaster, Vector2 } from 'three'
 import CameraMarker from './CameraMarker'
 import { Camera } from '../lib/cameras'
+
+export interface GlobeHandle {
+  resetView: () => void
+}
 
 interface GlobeProps {
   cameras: Camera[]
   selectedCamera: Camera | null
   onSelectCamera: (camera: Camera) => void
   autoRotate: boolean
-  resetKey: number
 }
 
 const CLICK_THRESHOLD = 5
@@ -21,13 +24,12 @@ const PINCH_SENSITIVITY = 0.01
 const AUTO_ROTATE_DELAY = 2000
 const AUTO_ROTATE_SPEED = 0.0002
 
-export default function Globe({
+const Globe = forwardRef<GlobeHandle, GlobeProps>(function Globe({
   cameras,
   selectedCamera,
   onSelectCamera,
   autoRotate,
-  resetKey,
-}: GlobeProps) {
+}, ref) {
   const globeRef = useRef<Group>(null!)
   const raycasterRef = useRef(new Raycaster())
   const pointerRef = useRef(new Vector2())
@@ -37,17 +39,21 @@ export default function Globe({
   const lastInteractionRef = useRef(0)
   const markerGroupRef = useRef<Group>(null!)
   const pinchDistRef = useRef(0)
+  const camerasRef = useRef(cameras)
+  camerasRef.current = cameras
+  const onSelectCameraRef = useRef(onSelectCamera)
+  onSelectCameraRef.current = onSelectCamera
 
   const { camera, size, gl } = useThree()
 
-  useEffect(() => {
-    if (resetKey > 0) {
+  useImperativeHandle(ref, () => ({
+    resetView() {
       globeRef.current.rotation.x = 0
       globeRef.current.rotation.y = 0
       globeRef.current.rotation.z = 0
       camera.position.z = 5.5
     }
-  }, [resetKey, camera])
+  }), [camera])
 
   useEffect(() => {
     const canvas = gl.domElement
@@ -101,8 +107,8 @@ export default function Globe({
             current = current.parent!
           }
           if (current?.userData?.cameraId) {
-            const cam = cameras.find((c) => c.id === current.userData.cameraId)
-            if (cam) onSelectCamera(cam)
+            const cam = camerasRef.current.find((c) => c.id === current.userData.cameraId)
+            if (cam) onSelectCameraRef.current(cam)
           }
         }
       }
@@ -158,7 +164,7 @@ export default function Globe({
       canvas.removeEventListener('touchmove', handleTouchMove)
       canvas.removeEventListener('touchend', handleTouchEnd)
     }
-  }, [camera, size, gl, cameras, onSelectCamera])
+  }, [camera, size, gl])
 
   useFrame(() => {
     if (autoRotate) {
@@ -204,4 +210,6 @@ export default function Globe({
       <directionalLight position={[5, 5, 5]} intensity={0.8} />
     </group>
   )
-}
+})
+
+export default Globe
